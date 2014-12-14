@@ -212,10 +212,7 @@ class Wrap(object):
         self.cache_lifetime = cache_lifetime
         self.silent = silent
         self.extension = extension
-
         self.json_data = json_data
-        if self.json_data:
-            self.headers.update({'Content-Type': 'application/json'})
 
     def url(self):
         if self._url:
@@ -277,7 +274,7 @@ class Wrap(object):
                                        debug=self.debug)
             return self.__dict__[part]
 
-    def request(self, method, pk=None, data=None, **options):
+    def request(self, method, pk=None, **options):
         """Requests a URL and returns a *Bunched* response.
 
         This method basically wraps the request method of the requests
@@ -320,12 +317,15 @@ class Wrap(object):
         headers = self.headers.copy()
         if options.get('headers'):
             headers.update(options['headers'])
+
+        data = options.get('data', None)
+        if (data is not None) and self.json_data:
+            options['data'] = json.dumps(data)
+            headers.update({'Content-Type': 'application/json'})
+
         options['headers'] = headers
 
-        if data and self.json_data:
-            data = json.dumps(data)
-
-        return self.parent.request(method=method, data=data, **options)
+        return self.parent.request(method=method, **options)
 
     def get(self, pk=None, **options):
         """Executes a `GET` request on the currently formed URL."""
