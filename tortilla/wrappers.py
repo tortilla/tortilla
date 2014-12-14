@@ -6,6 +6,7 @@ import time
 import bunch
 import colorclass
 import requests
+import simplejson as json
 
 from .compat import string_type
 from .utils import run_from_ipython
@@ -186,10 +187,19 @@ class Wrap(object):
     The root of the chain should be a :class:`Client` object. When a new
     :class:`Wrap` object is created without a parent, it will create a
     new :class:`Client` object which will act as the root.
+
+    Parameters
+    ----------
+    json_data : boolean, optional
+        Set `json_data` to True if you want `tortilla` to automatically
+        JSONify `data` before every request to the API.
+        Header 'Content-Type = application/json' is also added.
+        Defaults to False.
     """
 
     def __init__(self, part, parent=None, headers=None, debug=None,
-                 cache_lifetime=None, silent=False, extension=None):
+                 cache_lifetime=None, silent=False, extension=None,
+                 json_data=False):
         if isinstance(part, string_type):
             # trailing slashes are removed
             self.part = part[:-1] if part[-1:] == '/' else part
@@ -202,6 +212,10 @@ class Wrap(object):
         self.cache_lifetime = cache_lifetime
         self.silent = silent
         self.extension = extension
+
+        self.json_data = json_data
+        if self.json_data:
+            self.headers.update({'Content-Type': 'application/json'})
 
     def url(self):
         if self._url:
@@ -263,7 +277,7 @@ class Wrap(object):
                                        debug=self.debug)
             return self.__dict__[part]
 
-    def request(self, method, pk=None, **options):
+    def request(self, method, pk=None, data=None, **options):
         """Requests a URL and returns a *Bunched* response.
 
         This method basically wraps the request method of the requests
@@ -308,7 +322,10 @@ class Wrap(object):
             headers.update(options['headers'])
         options['headers'] = headers
 
-        return self.parent.request(method=method, **options)
+        if data and self.json_data:
+            data = json.dumps(data)
+
+        return self.parent.request(method=method, data=data, **options)
 
     def get(self, pk=None, **options):
         """Executes a `GET` request on the currently formed URL."""
