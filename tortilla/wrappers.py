@@ -288,7 +288,7 @@ class Wrap(object):
         if not options.get('url'):
             # if a primary key is given, it is joined with the requested URL
             if pk:
-                options['url'] = '{}/{}'.format(self.url(), pk)
+                options['url'] = u'{}/{}'.format(self.url(), pk)
             else:
                 options['url'] = self.url()
 
