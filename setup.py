@@ -36,7 +36,7 @@ setup(
     keywords='api wrapper',
     packages=['tortilla'],
     install_requires=[
-        'colorclass',
+        'colorama==0.3.7',
         'requests',
         'formats',
         'six',
