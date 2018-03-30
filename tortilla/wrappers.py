@@ -12,6 +12,12 @@ from colorama import Fore, Style, init as init_colorama
 from .cache import CacheWrapper, DictCache
 from .utils import formats, run_from_ipython, Bunch, bunchify
 
+try:
+    import OpenSSL
+    ConnectionError = OpenSSL.SSL.SysCallError
+except ImportError:
+    ConnectionError = requests.exceptions.ConnectionError
+
 
 debug_messages = {
     'request': ''.join([
@@ -66,13 +72,14 @@ else:
 class Client(object):
     """Wrapper around the most basic methods of the requests library."""
 
-    def __init__(self, debug=False, cache=None):
+    def __init__(self, debug=False, cache=None, **kwargs):
         self.headers = Bunch()
         self.debug = debug
         self.cache = cache if cache else DictCache()
         self.cache = CacheWrapper(self.cache)
         self.session = requests.session()
         self._last_request_time = None
+        self.defaults = kwargs
 
     def _log(self, message, debug=None, **kwargs):
         """Outputs a formatted message in the console if the
@@ -88,6 +95,16 @@ class Client(object):
             display_log = debug
         if display_log:
             print(message.format(**kwargs))
+
+    def send_request(self, *args, **kwargs):
+        """Wrapper for session.request
+        Handle connection reset error even from pyopenssl
+        """
+        try:
+            return self.session.request(*args, **kwargs)
+        except ConnectionError:
+            self.session.close()
+            return self.session.request(*args, **kwargs)
 
     def request(self, method, url, path=(), extension=None, suffix=None,
                 params=None, headers=None, data=None, debug=None,
@@ -186,9 +203,13 @@ class Client(object):
             if elapsed < delay:
                 time.sleep(delay - elapsed)
 
+        # use default request parameters
+        for name, value in self.defaults.items():
+            kwargs.setdefault(name, value)
+
         # execute the request
-        r = self.session.request(method, url, params=params,
-                                 headers=request_headers, data=data, **kwargs)
+        r = self.send_request(method, url, params=params,
+                              headers=request_headers, data=data, **kwargs)
         self._last_request_time = time.time()
 
         # when not silent, raise an exception for any status code >= 400
@@ -247,13 +268,13 @@ class Wrap(object):
     def __init__(self, part, parent=None, headers=None, params=None,
                  debug=None, cache_lifetime=None, silent=None,
                  extension=None, suffix=None, format=None, cache=None,
-                 delay=None):
+                 delay=None, **kwargs):
         if not hasattr(part, "encode"):
             part = str(part)
         self._part = part[:-1] if part[-1:] == '/' else part
         self._url = None
-        self._parent = parent or Client(debug=debug, cache=cache)
-        self.config = Bunch({
+        self._parent = parent or Client(debug=debug, cache=cache, **kwargs)
+        self._config = Bunch({
             'headers': bunchify(headers) if headers else Bunch(),
             'params': bunchify(params) if params else Bunch(),
             'debug': debug,
@@ -298,7 +319,7 @@ class Wrap(object):
         :param options: (optional) Arguments accepted by the
             :class:`Wrap` initializer
         """
-        self.config.update(**options)
+        self._config.update(**options)
 
         if len(parts) == 0:
             return self
@@ -322,7 +343,7 @@ class Wrap(object):
             return self.__dict__[part]
         except KeyError:
             self.__dict__[part] = Wrap(part=part, parent=self,
-                                       debug=self.config.get('debug'))
+                                       debug=self._config.get('debug'))
             return self.__dict__[part]
 
     def request(self, method, *parts, **options):
@@ -356,7 +377,7 @@ class Wrap(object):
                 # the last part constructs the URL
                 options['url'] = self.url()
 
-            for key, value in six.iteritems(self.config):
+            for key, value in six.iteritems(self._config):
                 # set the defaults in the options
                 if value is not None:
                     if isinstance(value, dict):
