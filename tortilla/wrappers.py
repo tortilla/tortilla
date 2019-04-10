@@ -336,6 +336,16 @@ class Wrap(object):
         :param options: (optional) Arguments accepted by the
             :class:`Wrap` initializer
         """
+
+        # check if a formatter is given for the url endpoint
+        if options.get('formatter') is None:
+            if options.get('hyphenate'):
+                options['formatter'] = formatters.hyphenate
+            elif options.get('mixedcase'):
+                options['formatter'] = formatters.mixedcase
+            elif options.get('camelcase'):
+                options['formatter'] = formatters.camelcase
+
         self.config.update(**options)
 
         if len(parts) == 0:
@@ -351,12 +361,12 @@ class Wrap(object):
         if part in self.__dict__:
             return self.__dict__[part]
 
-        if self.config.formatter:
-            part = self.config.formatter(part)
-
         return self._get_or_create_child_wrap(part)
 
     def _get_or_create_child_wrap(self, name):
+        if self.config.formatter:
+            name = self.config.formatter(name)
+
         if name not in self._children:
             self._children[name] = self.__class__(
                 part=name,

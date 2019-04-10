@@ -45,7 +45,7 @@ httpretty.register_uri(
 @pytest.fixture(scope='session')
 def endpoints():
     httpretty.enable()
-    with open(os.path.join(TESTS_DIR, 'endpoints.json')) as resource:
+    with open(os.path.join(TESTS_DIR, 'endpoints.json'), encoding="utf-8") as resource:
         test_data = json.load(resource)
 
     endpoints = test_data['endpoints']

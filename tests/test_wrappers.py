@@ -8,6 +8,7 @@ import pytest
 from requests.exceptions import HTTPError
 
 from tortilla.utils import Bunch, bunchify, run_from_ipython
+from tortilla.formatters import hyphenate
 
 
 def time_function(fn, *args, **kwargs):
@@ -15,6 +16,17 @@ def time_function(fn, *args, **kwargs):
     fn(*args, **kwargs)
     t2 = time.time()
     return t2 - t1
+
+
+def test_call_formatter(api):
+    endpoint = 'hyphenated_endpoint'
+    r = api(endpoint, hyphenate=True)
+    assert r._parent.config.formatter == hyphenate
+    assert r._part == hyphenate(endpoint)
+
+    r = api.hyphenated_endpoint(hyphenate=True)
+    assert r._parent.config.formatter == hyphenate
+    assert r._part == hyphenate(endpoint)
 
 
 def test_json_response(api, endpoints):
