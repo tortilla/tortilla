@@ -340,12 +340,11 @@ class Wrap(object):
         # check if a formatter is given for the url endpoint
         if options.get('formatter') is None:
             if options.get('hyphenate'):
-                formatter = formatters.hyphenate
+                options['formatter'] = formatters.hyphenate
             elif options.get('mixedcase'):
-                formatter = formatters.mixedcase
+                options['formatter'] = formatters.mixedcase
             elif options.get('camelcase'):
-                formatter = formatters.camelcase
-            options['formatter'] = formatter
+                options['formatter'] = formatters.camelcase
 
         self.config.update(**options)
 
